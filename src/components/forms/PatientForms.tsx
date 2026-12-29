@@ -95,15 +95,15 @@ export function PatientForms() {
         <p className="text-xs font-semibold uppercase tracking-wide text-muted">
           Forms
         </p>
-        <ul className="mt-3 space-y-2">
+        <ul className="mt-3 flex gap-2 overflow-x-auto pb-1 lg:block lg:space-y-2 lg:overflow-visible lg:pb-0">
           {formTemplates.map((t) => {
             const done = submissions.some((s) => s.templateId === t.id);
             return (
-              <li key={t.id}>
+              <li key={t.id} className="shrink-0 lg:w-full">
                 <button
                   type="button"
                   onClick={() => setActiveId(t.id)}
-                  className={`flex w-full items-start gap-2 rounded-2xl px-3 py-2.5 text-left text-sm transition ${
+                  className={`flex w-full min-w-[11rem] items-start gap-2 rounded-2xl px-3 py-2.5 text-left text-sm transition lg:min-w-0 ${
                     activeId === t.id
                       ? "bg-rebecca text-white"
                       : "bg-mist text-ink hover:bg-lilac-soft"

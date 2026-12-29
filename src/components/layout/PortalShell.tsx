@@ -29,41 +29,48 @@ export function PortalShell({ title, roleLabel, nav, children }: Props) {
   }
 
   return (
-    <div className="min-h-screen bg-mist">
-      <div className="border-b border-lilac/30 bg-surface">
-        <div className="container-narrow flex flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8">
-          <div className="flex items-center gap-4">
-            <Link href="/">
-              <Logo size="sm" />
-            </Link>
+    <div className="min-h-screen bg-mist pb-[max(1rem,var(--safe-bottom))]">
+      <div className="sticky top-0 z-40 border-b border-lilac/30 bg-surface/95 backdrop-blur-md">
+        <div className="container-narrow flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:gap-4 sm:px-8 sm:py-4">
+          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+            <Logo
+              size="sm"
+              showWordmark
+              className="shrink-0 max-[380px]:[&>span:last-child]:hidden"
+            />
             <div className="hidden h-8 w-px bg-lilac/40 sm:block" />
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-rebecca">
+            <div className="min-w-0">
+              <p className="text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-rebecca sm:text-xs">
                 {roleLabel}
               </p>
-              <h1 className="font-display text-xl text-ink">{title}</h1>
+              <h1 className="truncate font-display text-lg text-ink sm:text-xl">
+                {title}
+              </h1>
             </div>
           </div>
-          <div className="flex items-center gap-3 text-sm">
-            <Link href="/login" className="font-medium text-muted hover:text-rebecca">
+          <div className="flex items-center gap-1 sm:gap-2">
+            <Link
+              href="/login"
+              className="rounded-full px-3 py-2 text-sm font-medium text-muted hover:bg-lilac-soft hover:text-rebecca"
+            >
               Switch
             </Link>
             <button
               type="button"
               onClick={signOut}
-              className="font-medium text-muted hover:text-rebecca"
+              className="rounded-full px-3 py-2 text-sm font-medium text-muted hover:bg-lilac-soft hover:text-rebecca"
             >
               Sign out
             </button>
           </div>
         </div>
-        <nav className="container-narrow flex gap-1 overflow-x-auto px-5 pb-3 sm:px-8">
+        <nav className="nav-scroll container-narrow flex gap-1 overflow-x-auto px-4 pb-3 sm:px-8">
           {nav.map((item) => (
             <Link
               key={item.href}
               href={item.href}
               className={cn(
-                "whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium transition",
+                "shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-medium transition sm:px-4",
                 pathname === item.href
                   ? "bg-rebecca text-white"
                   : "text-muted hover:bg-lilac-soft hover:text-ink",
@@ -74,7 +81,7 @@ export function PortalShell({ title, roleLabel, nav, children }: Props) {
           ))}
         </nav>
       </div>
-      <div className="container-narrow px-5 py-8 sm:px-8">{children}</div>
+      <div className="container-narrow px-4 py-6 sm:px-8 sm:py-8">{children}</div>
     </div>
   );
 }

@@ -32,6 +32,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Supabase not configured" }, { status: 503 });
   }
 
+  const { requireApiRoles } = await import("@/lib/auth-server");
+  const auth = await requireApiRoles(["admin"]);
+  if (!auth.ok) {
+    return NextResponse.json({ error: "Admin only" }, { status: 403 });
+  }
+
   let body: {
     name?: string;
     title?: string;

@@ -1,4 +1,7 @@
 import { PortalShell } from "@/components/layout/PortalShell";
+import { requirePortalAccess } from "@/lib/auth-server";
+
+export const instant = false;
 
 const nav = [
   { href: "/patient", label: "Overview" },
@@ -12,11 +15,13 @@ const nav = [
   { href: "/book", label: "Book" },
 ];
 
-export default function PatientLayout({
+export default async function PatientLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  await requirePortalAccess("/patient");
+
   return (
     <PortalShell title="My care" roleLabel="Patient portal" nav={nav}>
       {children}

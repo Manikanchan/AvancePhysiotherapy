@@ -23,6 +23,41 @@ function fromAddress() {
   return configured;
 }
 
+/** Map Resend/API errors to safe patient-facing copy. */
+export function publicEmailMessage(result: {
+  ok: boolean;
+  skipped?: boolean;
+  reason?: string;
+}) {
+  if (result.ok) {
+    return "Confirmation email sent.";
+  }
+  if (result.skipped) {
+    return "We’ll confirm by WhatsApp or phone shortly.";
+  }
+  const reason = (result.reason || "").toLowerCase();
+  if (
+    reason.includes("testing emails") ||
+    reason.includes("verify a domain") ||
+    reason.includes("only send")
+  ) {
+    return "Booking saved. Email delivery needs a verified domain — we’ll confirm on WhatsApp.";
+  }
+  return "Booking saved. We’ll confirm by WhatsApp or phone shortly.";
+}
+
+function normalizeSendError(message: string) {
+  const lower = message.toLowerCase();
+  if (
+    lower.includes("testing emails") ||
+    lower.includes("verify a domain") ||
+    lower.includes("only send")
+  ) {
+    return "resend_domain_unverified";
+  }
+  return message;
+}
+
 export async function sendBookingConfirmationEmail(input: {
   to: string;
   patientName: string;
@@ -64,7 +99,11 @@ export async function sendBookingConfirmationEmail(input: {
   });
 
   if (error) {
-    return { ok: false as const, skipped: false as const, reason: error.message };
+    return {
+      ok: false as const,
+      skipped: false as const,
+      reason: normalizeSendError(error.message),
+    };
   }
   return { ok: true as const, skipped: false as const };
 }
@@ -97,9 +136,74 @@ export async function sendAppointmentReminderEmail(input: {
   });
 
   if (error) {
-    return { ok: false as const, skipped: false as const, reason: error.message };
+    return {
+      ok: false as const,
+      skipped: false as const,
+      reason: normalizeSendError(error.message),
+    };
   }
   return { ok: true as const, skipped: false as const };
+}
+
+export async function sendPasswordResetEmail(input: {
+  to: string;
+  resetUrl: string;
+  patientName?: string;
+}) {
+  const resend = getResend();
+  if (!resend) {
+    return {
+      ok: false as const,
+      skipped: true as const,
+      reason: "RESEND_API_KEY missing",
+    };
+  }
+
+  const name = input.patientName?.trim() || "there";
+  const { error } = await resend.emails.send({
+    from: fromAddress(),
+    to: input.to,
+    subject: "Reset your Avance Physiotherapy password",
+    text: [
+      `Hi ${name},`,
+      "",
+      "We received a request to reset your Avance Physiotherapy password.",
+      "Open this link to choose a new password (valid for a limited time):",
+      "",
+      input.resetUrl,
+      "",
+      "If you did not request this, you can ignore this email.",
+      "",
+      `Need help? WhatsApp ${clinic.phoneDisplay} or email ${clinic.email}.`,
+      "",
+      "— Avance Physiotherapy (AP)",
+    ].join("\n"),
+    html: [
+      `<p>Hi ${escapeHtml(name)},</p>`,
+      `<p>We received a request to reset your Avance Physiotherapy password.</p>`,
+      `<p><a href="${escapeHtml(input.resetUrl)}" style="display:inline-block;padding:12px 20px;background:#6b2fb5;color:#fff;border-radius:999px;text-decoration:none;font-weight:600">Set new password</a></p>`,
+      `<p style="color:#655978;font-size:13px">Or copy this link:<br/>${escapeHtml(input.resetUrl)}</p>`,
+      `<p style="color:#655978;font-size:13px">If you did not request this, ignore this email.</p>`,
+      `<p>— Avance Physiotherapy (AP)</p>`,
+    ].join(""),
+  });
+
+  if (error) {
+    return {
+      ok: false as const,
+      skipped: false as const,
+      reason: normalizeSendError(error.message),
+    };
+  }
+  return { ok: true as const, skipped: false as const };
+}
+
+function escapeHtml(value: string) {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 
 export async function sendWaitlistOfferEmail(input: {
@@ -131,7 +235,11 @@ export async function sendWaitlistOfferEmail(input: {
   });
 
   if (error) {
-    return { ok: false as const, skipped: false as const, reason: error.message };
+    return {
+      ok: false as const,
+      skipped: false as const,
+      reason: normalizeSendError(error.message),
+    };
   }
   return { ok: true as const, skipped: false as const };
 }

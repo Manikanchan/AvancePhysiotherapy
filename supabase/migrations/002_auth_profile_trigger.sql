@@ -7,13 +7,15 @@ security definer
 set search_path = public
 as $$
 begin
-  insert into public.profiles (id, full_name, role)
+  insert into public.profiles (id, full_name, phone, role)
   values (
     new.id,
     coalesce(new.raw_user_meta_data->>'full_name', split_part(new.email, '@', 1)),
+    nullif(new.raw_user_meta_data->>'phone', ''),
     'patient'
   )
-  on conflict (id) do nothing;
+  on conflict (id) do update
+    set phone = coalesce(excluded.phone, public.profiles.phone);
   return new;
 end;
 $$;

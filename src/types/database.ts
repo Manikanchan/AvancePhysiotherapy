@@ -40,9 +40,13 @@ export type Appointment = {
 
 export type VisitNote = {
   id: string;
-  appointmentId: string;
-  patientId: string;
+  appointmentId?: string | null;
+  patientId?: string | null;
+  authorId?: string | null;
+  authorName?: string;
   summary: string;
+  patientEmail?: string | null;
+  patientName?: string | null;
   createdAt: string;
 };
 

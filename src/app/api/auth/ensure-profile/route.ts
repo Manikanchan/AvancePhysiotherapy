@@ -6,7 +6,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, reason: "not_configured" });
   }
 
-  let body: { userId?: string; fullName?: string; role?: string };
+  let body: { userId?: string; fullName?: string; phone?: string; role?: string };
   try {
     body = await request.json();
   } catch {
@@ -17,6 +17,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "userId required" }, { status: 400 });
   }
 
+  const phone = body.phone?.trim() || null;
+
   const admin = createAdminClient();
   const { data: existing } = await admin
     .from("profiles")
@@ -25,11 +27,11 @@ export async function POST(request: Request) {
     .maybeSingle();
 
   if (existing) {
-    if (body.fullName) {
-      await admin
-        .from("profiles")
-        .update({ full_name: body.fullName })
-        .eq("id", body.userId);
+    const patch: { full_name?: string; phone?: string } = {};
+    if (body.fullName) patch.full_name = body.fullName;
+    if (phone) patch.phone = phone;
+    if (Object.keys(patch).length) {
+      await admin.from("profiles").update(patch).eq("id", body.userId);
     }
     return NextResponse.json({ ok: true, profile: existing });
   }
@@ -39,6 +41,7 @@ export async function POST(request: Request) {
     .insert({
       id: body.userId,
       full_name: body.fullName || null,
+      phone,
       role: "patient",
     })
     .select("id, role")

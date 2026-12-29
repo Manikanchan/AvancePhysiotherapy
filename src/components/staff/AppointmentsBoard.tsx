@@ -6,8 +6,26 @@ import {
   STORE_KEYS,
   type StoredWaitlistEntry,
 } from "@/lib/local-store";
-import { whatsappUrl } from "@/lib/whatsapp";
+import { WhatsAppIcon } from "@/components/ui/WhatsAppIcon";
+import {
+  confirmWhatsAppUrl,
+  reminderWhatsAppUrl,
+  whatsappUrl,
+} from "@/lib/whatsapp";
 import type { AppointmentStatus } from "@/types/database";
+
+function patientWhatsApp(a: AppointmentRow, kind: "confirm" | "remind") {
+  const base = {
+    patientName: a.patientName,
+    date: a.date,
+    time: a.time,
+    doctorName: a.doctorName,
+    patientPhone: a.patientPhone,
+  };
+  return kind === "confirm"
+    ? confirmWhatsAppUrl({ ...base, serviceName: a.serviceName })
+    : reminderWhatsAppUrl(base);
+}
 
 const statusStyles: Record<string, string> = {
   pending: "bg-amber-100 text-amber-900",
@@ -30,7 +48,6 @@ function loadWaitlist(): StoredWaitlistEntry[] {
 export function AppointmentsBoard() {
   const [rows, setRows] = useState<AppointmentRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [source, setSource] = useState("loading");
   const [note, setNote] = useState<string | null>(null);
   const [offer, setOffer] = useState<{
     appointment: AppointmentRow;
@@ -43,10 +60,8 @@ export function AppointmentsBoard() {
       const res = await fetch("/api/appointments");
       const data = await res.json();
       setRows(data.appointments ?? []);
-      setSource(data.source ?? "unknown");
     } catch {
-      setNote("Could not load appointments.");
-      setSource("error");
+      setNote("Could not load appointments. Try refresh.");
     } finally {
       setLoading(false);
     }
@@ -79,8 +94,8 @@ export function AppointmentsBoard() {
     return true;
   }
 
-  async function confirm(id: string) {
-    const res = await fetch(`/api/appointments/${id}`, {
+  async function confirm(row: AppointmentRow) {
+    const res = await fetch(`/api/appointments/${row.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status: "confirmed" }),
@@ -91,17 +106,17 @@ export function AppointmentsBoard() {
       return;
     }
     setRows((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, status: "confirmed" } : r)),
+      prev.map((r) =>
+        r.id === row.id ? { ...r, status: "confirmed" } : r,
+      ),
     );
     setOffer(null);
     if (data.email?.ok) {
-      setNote("Confirmed in Supabase. Patient email sent.");
-    } else if (data.email?.skipped) {
-      setNote("Confirmed in Supabase. Email skipped (check Resend).");
-    } else if (data.email?.reason) {
-      setNote(`Confirmed in Supabase. Email: ${data.email.reason}`);
+      setNote(
+        "Confirmed and emailed. Use WA confirm if you also want a chat message.",
+      );
     } else {
-      setNote("Confirmed in Supabase.");
+      setNote("Confirmed. Tap WA confirm to message the patient.");
     }
   }
 
@@ -122,8 +137,8 @@ export function AppointmentsBoard() {
     setOffer({ appointment: row, candidates });
     setNote(
       candidates.length
-        ? "Cancelled in Supabase. Offer the slot to the waitlist."
-        : "Cancelled in Supabase. Waitlist empty for this doctor/service.",
+        ? "Cancelled. Offer this slot to someone on the waitlist."
+        : "Cancelled. No matching waitlist entries right now.",
     );
   }
 
@@ -143,20 +158,18 @@ export function AppointmentsBoard() {
   }
 
   return (
-    <section className="rounded-3xl border border-lilac/40 bg-surface p-6">
+    <section className="rounded-[1.5rem] border border-lilac/40 bg-surface p-4 sm:rounded-3xl sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="font-display text-2xl text-ink">Appointments</h2>
           <p className="mt-1 text-sm text-muted">
-            Live from Supabase. Confirm, complete, or cancel → waitlist WhatsApp
-            offer.
+            Review requests, confirm visits, and free up cancelled slots.
           </p>
-          <p className="mt-1 text-xs text-muted">Source: {source}</p>
         </div>
         <button
           type="button"
           onClick={() => void load()}
-          className="text-sm font-semibold text-rebecca hover:underline"
+          className="rounded-full border border-lilac/50 px-4 py-2 text-sm font-semibold text-rebecca hover:border-rebecca/40"
         >
           Refresh
         </button>
@@ -177,11 +190,7 @@ export function AppointmentsBoard() {
           <ul className="mt-3 space-y-2">
             {offer.candidates.map((c) => {
               const msg = `Hi ${c.patientName}, a slot opened at Avance Physiotherapy with ${offer.appointment.doctorName} on ${offer.appointment.date} at ${offer.appointment.time}. Reply YES to book.`;
-              const phone = c.phone.replace(/\D/g, "");
-              const wa = whatsappUrl(msg).replace(
-                /wa\.me\/\d+/,
-                `wa.me/91${phone.slice(-10)}`,
-              );
+              const wa = whatsappUrl(msg, c.phone);
               return (
                 <li
                   key={c.id}
@@ -194,10 +203,11 @@ export function AppointmentsBoard() {
                     href={wa}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="rounded-full bg-rebecca px-3 py-1 text-xs font-semibold text-white"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#128C7E] px-3 py-1 text-xs font-semibold text-white"
                     onClick={() => markNotified(c.id)}
                   >
-                    WhatsApp offer
+                    <WhatsAppIcon className="h-3.5 w-3.5" />
+                    Offer
                   </a>
                 </li>
               );
@@ -210,79 +220,183 @@ export function AppointmentsBoard() {
         <p className="mt-6 text-sm text-muted">Loading appointments…</p>
       ) : sorted.length === 0 ? (
         <p className="mt-6 text-sm text-muted">
-          No appointments yet. Book one from the public site.
+          No appointments yet. New bookings from the website will appear here.
         </p>
       ) : (
-        <div className="mt-6 overflow-x-auto">
-          <table className="w-full min-w-[760px] text-left text-sm">
-            <thead className="border-b border-lilac/40 text-xs uppercase tracking-wide text-muted">
-              <tr>
-                <th className="py-2 pr-3 font-semibold">When</th>
-                <th className="py-2 pr-3 font-semibold">Patient</th>
-                <th className="py-2 pr-3 font-semibold">Service</th>
-                <th className="py-2 pr-3 font-semibold">Doctor</th>
-                <th className="py-2 pr-3 font-semibold">Status</th>
-                <th className="py-2 font-semibold">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {sorted.map((a) => (
-                <tr key={a.id} className="border-b border-lilac/20">
-                  <td className="py-3 pr-3 font-medium text-ink">
-                    {a.date}
-                    <br />
-                    <span className="font-normal text-muted">{a.time}</span>
-                  </td>
-                  <td className="py-3 pr-3">
-                    {a.patientName}
-                    <br />
-                    <span className="text-muted">{a.patientPhone}</span>
-                  </td>
-                  <td className="py-3 pr-3">{a.serviceName}</td>
-                  <td className="py-3 pr-3">{a.doctorName}</td>
-                  <td className="py-3 pr-3">
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${statusStyles[a.status]}`}
+        <>
+          {/* Mobile cards */}
+          <ul className="mt-6 space-y-3 md:hidden">
+            {sorted.map((a) => (
+              <li
+                key={a.id}
+                className="rounded-2xl border border-lilac/30 bg-mist p-4 text-sm"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="font-semibold text-ink">
+                      {a.date} · {a.time}
+                    </p>
+                    <p className="mt-1 text-ink">{a.patientName}</p>
+                    <p className="text-muted">{a.patientPhone}</p>
+                    <p className="mt-2 text-muted">
+                      {a.serviceName} · {a.doctorName}
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${statusStyles[a.status]}`}
+                  >
+                    {a.status.replace("_", " ")}
+                  </span>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2 border-t border-lilac/30 pt-3">
+                  {a.status === "pending" ? (
+                    <button
+                      type="button"
+                      onClick={() => void confirm(a)}
+                      className="min-h-10 rounded-full bg-emerald-100 px-3 text-xs font-semibold text-emerald-800"
                     >
-                      {a.status.replace("_", " ")}
-                    </span>
-                  </td>
-                  <td className="py-3">
-                    <div className="flex flex-wrap gap-2">
-                      {a.status === "pending" ? (
-                        <button
-                          type="button"
-                          onClick={() => void confirm(a.id)}
-                          className="text-xs font-semibold text-emerald-700 hover:underline"
-                        >
-                          Confirm
-                        </button>
-                      ) : null}
-                      {a.status === "pending" || a.status === "confirmed" ? (
-                        <button
-                          type="button"
-                          onClick={() => void cancel(a)}
-                          className="text-xs font-semibold text-rose-700 hover:underline"
-                        >
-                          Cancel → waitlist
-                        </button>
-                      ) : null}
-                      {a.status === "confirmed" ? (
-                        <button
-                          type="button"
-                          onClick={() => void complete(a.id)}
-                          className="text-xs font-semibold text-rebecca hover:underline"
-                        >
-                          Complete
-                        </button>
-                      ) : null}
-                    </div>
-                  </td>
+                      Confirm
+                    </button>
+                  ) : null}
+                  {a.status === "pending" ? (
+                    <a
+                      href={patientWhatsApp(a, "confirm")}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[#128C7E] px-3 text-xs font-semibold text-white"
+                    >
+                      <WhatsAppIcon className="h-3.5 w-3.5" />
+                      Confirm
+                    </a>
+                  ) : null}
+                  {a.status === "pending" || a.status === "confirmed" ? (
+                    <>
+                      <a
+                        href={patientWhatsApp(a, "remind")}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[#25D366] px-3 text-xs font-semibold text-white"
+                      >
+                        <WhatsAppIcon className="h-3.5 w-3.5" />
+                        Remind
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => void cancel(a)}
+                        className="min-h-10 rounded-full bg-rose-100 px-3 text-xs font-semibold text-rose-800"
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  ) : null}
+                  {a.status === "confirmed" ? (
+                    <button
+                      type="button"
+                      onClick={() => void complete(a.id)}
+                      className="min-h-10 rounded-full bg-lilac-soft px-3 text-xs font-semibold text-plum"
+                    >
+                      Complete
+                    </button>
+                  ) : null}
+                </div>
+              </li>
+            ))}
+          </ul>
+
+          {/* Desktop table */}
+          <div className="mt-6 hidden overflow-x-auto md:block">
+            <table className="w-full min-w-[760px] text-left text-sm">
+              <thead className="border-b border-lilac/40 text-xs uppercase tracking-wide text-muted">
+                <tr>
+                  <th className="py-2 pr-3 font-semibold">When</th>
+                  <th className="py-2 pr-3 font-semibold">Patient</th>
+                  <th className="py-2 pr-3 font-semibold">Service</th>
+                  <th className="py-2 pr-3 font-semibold">Doctor</th>
+                  <th className="py-2 pr-3 font-semibold">Status</th>
+                  <th className="py-2 font-semibold">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {sorted.map((a) => (
+                  <tr key={a.id} className="border-b border-lilac/20">
+                    <td className="py-3 pr-3 font-medium text-ink">
+                      {a.date}
+                      <br />
+                      <span className="font-normal text-muted">{a.time}</span>
+                    </td>
+                    <td className="py-3 pr-3">
+                      {a.patientName}
+                      <br />
+                      <span className="text-muted">{a.patientPhone}</span>
+                    </td>
+                    <td className="py-3 pr-3">{a.serviceName}</td>
+                    <td className="py-3 pr-3">{a.doctorName}</td>
+                    <td className="py-3 pr-3">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${statusStyles[a.status]}`}
+                      >
+                        {a.status.replace("_", " ")}
+                      </span>
+                    </td>
+                    <td className="py-3">
+                      <div className="flex flex-wrap gap-2">
+                        {a.status === "pending" ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => void confirm(a)}
+                              className="text-xs font-semibold text-emerald-700 hover:underline"
+                            >
+                              Confirm
+                            </button>
+                            <a
+                              href={patientWhatsApp(a, "confirm")}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-[#128C7E] hover:underline"
+                            >
+                              <WhatsAppIcon className="h-3.5 w-3.5" />
+                              Confirm
+                            </a>
+                          </>
+                        ) : null}
+                        {a.status === "pending" || a.status === "confirmed" ? (
+                          <>
+                            <a
+                              href={patientWhatsApp(a, "remind")}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-[#25D366] hover:underline"
+                            >
+                              <WhatsAppIcon className="h-3.5 w-3.5" />
+                              Remind
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => void cancel(a)}
+                              className="text-xs font-semibold text-rose-700 hover:underline"
+                            >
+                              Cancel → waitlist
+                            </button>
+                          </>
+                        ) : null}
+                        {a.status === "confirmed" ? (
+                          <button
+                            type="button"
+                            onClick={() => void complete(a.id)}
+                            className="text-xs font-semibold text-plum hover:underline"
+                          >
+                            Complete
+                          </button>
+                        ) : null}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </section>
   );

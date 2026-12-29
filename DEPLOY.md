@@ -1,63 +1,71 @@
-# Deploy Avance to Vercel (free)
+# Deploy Avance to Vercel
 
-## 1. Push code (optional but recommended)
+Service mode (`home` | `clinic` | `both`) drives book CTA + notice copy.
+Default in code is **both**. Override with `NEXT_PUBLIC_SERVICE_MODE`.
 
-```bash
-# If using GitHub:
-# create empty repo, then:
-git remote add origin https://github.com/YOUR_USER/avance.git
-git push -u origin main
-```
+## 1. Environment variables (Production + Preview)
 
-Or import the local folder in the Vercel dashboard.
-
-## 2. Create Vercel project
-
-1. Go to [https://vercel.com/new](https://vercel.com/new)
-2. Import the `avance` repo (or drag-and-drop the project)
-3. Framework: **Next.js** (auto-detected)
-4. Do **not** skip environment variables
-
-## 3. Add environment variables
-
-In Vercel → Project → **Settings → Environment Variables**, add for Production + Preview:
-
-| Name | Value |
+| Name | Notes |
 |------|--------|
-| `NEXT_PUBLIC_SUPABASE_URL` | from Supabase |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | publishable key |
-| `SUPABASE_SERVICE_ROLE_KEY` | secret key |
-| `RESEND_API_KEY` | from Resend |
-| `RESEND_FROM_EMAIL` | `Avance Physiotherapy <onboarding@resend.dev>` |
-| `NEXT_PUBLIC_CLINIC_EMAIL` | `avancephysiotherapy@gmail.com` |
-| `NEXT_PUBLIC_CLINIC_WHATSAPP` | `919971337916` |
-| `NEXT_PUBLIC_CLINIC_PHONE_DISPLAY` | `+91 99713 37916` |
-| `NEXT_PUBLIC_CLINIC_ADDRESS` | `Devarachikannahalli` |
-| `NEXT_PUBLIC_CLINIC_CITY` | `Bengaluru - 560076` |
-| `CRON_SECRET` | any long random string |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Publishable key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Secret — server only |
+| `NEXT_PUBLIC_SITE_URL` | Canonical URL, e.g. `https://your-app.vercel.app` |
+| `RESEND_API_KEY` | From Resend |
+| `RESEND_FROM_EMAIL` | Verified domain sender, or `Avance Physiotherapy <onboarding@resend.dev>` |
+| `NEXT_PUBLIC_CLINIC_EMAIL` | Clinic inbox for booking alerts |
+| `NEXT_PUBLIC_CLINIC_WHATSAPP` | Digits only, e.g. `919971337916` |
+| `NEXT_PUBLIC_CLINIC_PHONE_DISPLAY` | Display format |
+| `NEXT_PUBLIC_CLINIC_ADDRESS` | `BTM 4th Stage, Royal Shelters, Stage 4, Bommanahalli` |
+| `NEXT_PUBLIC_CLINIC_CITY` | `Bengaluru, Karnataka 560114` |
+| `CRON_SECRET` | Long random string (**required** in production for `/api/reminders`) |
+| `NEXT_PUBLIC_ENABLE_DEMO_PORTALS` | Must be `false` |
+| `NEXT_PUBLIC_SERVICE_MODE` | `both` (or `home` / `clinic`) |
+| `GOOGLE_PLACES_API_KEY` | Places API (New) — live rating on site |
+
+Optional: `NEXT_PUBLIC_CLINIC_NOTICE`, `NEXT_PUBLIC_GOOGLE_PLACE_ID`, Razorpay keys.
 
 Then **Redeploy**.
 
-## 4. Supabase Auth redirect URLs
+## 2. Supabase Auth URLs
 
-Supabase → **Authentication → URL Configuration**:
+Authentication → URL Configuration:
 
-- **Site URL:** `https://YOUR_APP.vercel.app`
-- **Redirect URLs:** `https://YOUR_APP.vercel.app/**` and `http://localhost:3000/**`
+- **Site URL:** your production URL
+- **Redirect URLs** (required for password reset):
+  - `http://localhost:3000/**`
+  - `http://localhost:3000/auth/callback`
+  - `https://YOUR_DOMAIN/**`
+  - `https://YOUR_DOMAIN/auth/callback`
+- Password reset emails are sent via **Resend** (not Supabase’s built-in mailer).
+  With `onboarding@resend.dev`, mail only arrives at your Resend account email.
+  Verify a domain in Resend for real patient inboxes.
 
-## 5. Smoke test
+Apply SQL migrations in `supabase/migrations/` (001–005). Set at least one
+`profiles.role` to `staff` / `admin` / `doctor` for portal access.
+Migration `004` enables doctor/staff patient reviews (`visit_notes`).
+Migration `005` creates the public `doctor-photos` storage bucket (also
+auto-created on first admin upload if missing).
 
-- Open the Vercel URL
-- `/book` → create appointment → check Supabase `appointments`
-- `/login` → sign up / sign in
-- `/staff` → confirm a booking
+## 3. Resend
 
-## CLI alternative
+`onboarding@resend.dev` can only email your Resend account address. For real
+patient email, verify a domain and set `RESEND_FROM_EMAIL` to that domain.
+Bookings still save without email — patients are told you’ll confirm on WhatsApp.
+
+## 4. Smoke test
+
+- `/` — hero, reviews strip, footer
+- `/book` — create appointment → row in Supabase `appointments`
+- `/login` — no demo portal shortcuts
+- `/staff` — confirm booking (after staff login)
+- `/api/health` — `checks.supabase: true`
+- Write-a-review link opens Google
+
+## 5. CLI
 
 ```bash
-source ~/.zshrc
 npx vercel login
-npx vercel
-npx vercel env pull   # optional
+npx vercel env pull
 npx vercel --prod
 ```

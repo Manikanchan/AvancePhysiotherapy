@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { doctorsSeed, servicesSeed } from "@/lib/clinic";
 import { demoWaitlist } from "@/lib/demo-data";
 import { STORE_KEYS, type StoredWaitlistEntry } from "@/lib/local-store";
+import { WhatsAppIcon } from "@/components/ui/WhatsAppIcon";
 import { whatsappUrl } from "@/lib/whatsapp";
 
 function load(): StoredWaitlistEntry[] {
@@ -196,8 +197,9 @@ export function WaitlistManager({ mode }: Props) {
                       href={wa}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="rounded-full bg-rebecca px-4 py-2 text-xs font-semibold text-white"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#25D366] px-4 py-2 text-xs font-semibold text-white"
                     >
+                      <WhatsAppIcon className="h-3.5 w-3.5" />
                       WhatsApp
                     </a>
                   ) : null}

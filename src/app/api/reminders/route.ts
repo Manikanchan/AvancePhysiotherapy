@@ -12,6 +12,13 @@ export async function GET(request: Request) {
   const auth = request.headers.get("authorization");
   const secret = process.env.CRON_SECRET;
 
+  if (process.env.NODE_ENV === "production" && !secret) {
+    return NextResponse.json(
+      { error: "CRON_SECRET must be set in production" },
+      { status: 503 },
+    );
+  }
+
   if (secret && auth !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }

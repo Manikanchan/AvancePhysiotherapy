@@ -1,6 +1,6 @@
-import { MessageCircle } from "lucide-react";
 import { whatsappUrl } from "@/lib/whatsapp";
 import { Button } from "./Button";
+import { WhatsAppIcon } from "./WhatsAppIcon";
 
 type Props = {
   message?: string;
@@ -23,7 +23,7 @@ export function WhatsAppButton({
       variant={variant}
       className={className}
     >
-      <MessageCircle className="h-4 w-4" aria-hidden />
+      <WhatsAppIcon className="h-4 w-4" />
       {label}
     </Button>
   );
